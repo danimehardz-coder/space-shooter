@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Space Defender Pro | Daniyal</title>
+    <style>
+        body { background: #000; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; color: #00f2ff; font-family: 'Courier New', monospace; overflow: hidden; }
+        canvas { border: 3px solid #00f2ff; box-shadow: 0 0 30px #00f2ff; background: #050505; cursor: none; }
+        #ui { position: absolute; top: 20px; font-size: 24px; text-shadow: 0 0 10px #00f2ff; }
+        #retryMenu { display: none; position: absolute; text-align: center; background: rgba(0,0,0,0.8); padding: 30px; border: 2px solid #ff0055; border-radius: 15px; }
+        .btn { background: #ff0055; color: white; border: none; padding: 10px 20px; font-size: 20px; cursor: pointer; border-radius: 5px; margin-top: 15px; }
+    </style>
+</head>
+<body>
+    <div id="ui">Score: <span id="scr">0</span></div>
+    
+    <div id="retryMenu">
+        <h1 style="color: #ff0055;">MISSION FAILED!</h1>
+        <p id="finalScore"></p>
+        <button class="btn" onclick="resetGame()">RETRY MISSION</button>
+    </div>
+
+    <canvas id="spaceCanvas" width="450" height="550"></canvas>
+
+    <script>
+        const canvas = document.getElementById("spaceCanvas");
+        const ctx = canvas.getContext("2d");
+        const retryMenu = document.getElementById("retryMenu");
+        
+        let score = 0, gameActive = true;
+        let player = { x: 200, y: 480, w: 40, h: 25 };
+        let bullets = [], enemies = [];
+
+        // Synthesized Sound Effects
+        function sfx(freq, type, duration) {
+            let audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            let osc = audioCtx.createOscillator();
+            let g = audioCtx.createGain();
+            osc.type = type; osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            osc.connect(g); g.connect(audioCtx.destination);
+            osc.start(); g.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + duration);
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        function spawnEnemy() {
+            if(gameActive) enemies.push({ x: Math.random() * 410, y: -30, w: 35, h: 30, speed: 2 + Math.random() * 2 });
+        }
+        setInterval(spawnEnemy, 800);
+
+        window.addEventListener("mousemove", (e) => {
+            let rect = canvas.getBoundingClientRect();
+            player.x = e.clientX - rect.left - player.w/2;
+        });
+
+        window.addEventListener("mousedown", () => {
+            if(gameActive) {
+                bullets.push({ x: player.x + player.w/2 - 2, y: player.y });
+                sfx(400, 'square', 0.1);
+            }
+        });
+
+        function resetGame() {
+            score = 0; enemies = []; bullets = []; gameActive = true;
+            retryMenu.style.display = "none";
+            document.getElementById("scr").innerText = score;
+            update();
+        }
+
+        function update() {
+            if(!gameActive) return;
+            ctx.fillStyle = "black"; ctx.fillRect(0, 0, 450, 550);
+
+            // Draw Ship
+            ctx.fillStyle = "#00f2ff"; ctx.shadowBlur = 15; ctx.shadowColor = "#00f2ff";
+            ctx.fillRect(player.x, player.y, player.w, player.h);
+
+            // Bullets
+            bullets.forEach((b, i) => {
+                b.y -= 8; ctx.fillStyle = "#fff"; ctx.fillRect(b.x, b.y, 4, 12);
+                if(b.y < 0) bullets.splice(i, 1);
+            });
+
+            // Enemies
+            enemies.forEach((en, ei) => {
+                en.y += en.speed;
+                ctx.fillStyle = "#ff0055"; ctx.shadowColor = "#ff0055";
+                ctx.fillRect(en.x, en.y, en.w, en.h);
+                
+                // Collision with Bullets
+                bullets.forEach((b, bi) => {
+                    if(b.x > en.x && b.x < en.x + en.w && b.y > en.y && b.y < en.y + en.h) {
+                        enemies.splice(ei, 1); bullets.splice(bi, 1);
+                        score += 10; sfx(150, 'sawtooth', 0.2);
+                        document.getElementById("scr").innerText = score;
+                    }
+                });
+
+                // Game Over Condition
+                if(en.y > 550 || (en.x < player.x + player.w && en.x + en.w > player.x && en.y < player.y + player.h && en.y + en.h > player.y)) {
+                    gameActive = false;
+                    sfx(50, 'sawtooth', 0.5);
+                    document.getElementById("finalScore").innerText = "SCORE: " + score;
+                    retryMenu.style.display = "block";
+                }
+            });
+            requestAnimationFrame(update);
+        }
+        update();
+    </script>
+</body>
+</html>
